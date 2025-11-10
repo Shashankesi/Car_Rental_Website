@@ -47,7 +47,15 @@ const Booking = ({ vehicle, onConfirmBooking, onGoBack, isDarkMode }) => {
         setIsLoading(true);
 
         try {
+            const userEmail = localStorage.getItem('userEmail');
+            if (!userEmail) {
+                setError('You must be logged in to make a booking.');
+                setIsLoading(false);
+                return;
+            }
+
             const bookingData = {
+                userEmail: userEmail,
                 vehicleId: vehicle.vehicleID,
                 fromDate: startDate,
                 toDate: endDate,

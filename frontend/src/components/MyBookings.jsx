@@ -1,7 +1,6 @@
 // src/components/MyBookings.jsx
 import React, { useState, useEffect } from 'react';
-import { jwtDecode } from 'jwt-decode';
-import { getBookingsByUser, cancelBooking } from '../services/bookingService';
+import { getBookingsByUser, cancelBooking, updateBooking, deleteBooking } from '../services/bookingService';
 import { getAllVehicles } from '../services/carService';
 import './MyBookings.css';
 
@@ -10,16 +9,14 @@ const MyBookings = ({ isDarkMode }) => {
     const [isLoading, setIsLoading] = useState(true);
     const [error, setError] = useState('');
     const [message, setMessage] = useState('');
+    const [editingBookingId, setEditingBookingId] = useState(null);
+    const [editFormData, setEditFormData] = useState({});
 
     const fetchAndCombineData = async () => {
         setIsLoading(true);
         try {
-            const token = localStorage.getItem('token');
-            if (!token) throw new Error("Authentication token not found.");
-            
-            const decodedToken = jwtDecode(token);
-            const userEmail = decodedToken.sub;
-            if (!userEmail) throw new Error("Email not found in token.");
+            const userEmail = localStorage.getItem('userEmail');
+            if (!userEmail) throw new Error("User not logged in.");
 
             const [bookingsData, vehiclesData] = await Promise.all([
                 getBookingsByUser(userEmail),
@@ -55,11 +52,56 @@ const MyBookings = ({ isDarkMode }) => {
                 setEnrichedBookings(currentBookings =>
                     currentBookings.filter(b => b.bookingId !== bookingId)
                 );
-            } catch (err) {
+            } catch (error) {
+                console.error('Error cancelling booking:', error);
                 setError('Failed to cancel the booking. Please try again.');
             }
             setTimeout(() => setMessage(''), 3000);
         }
+    };
+
+    const handleDeleteBooking = async (bookingId) => {
+        const isConfirmed = window.confirm("Are you sure you want to permanently delete this booking? This action cannot be undone.");
+        if (isConfirmed) {
+            try {
+                await deleteBooking(bookingId);
+                setMessage('Booking deleted successfully!');
+                setEnrichedBookings(currentBookings =>
+                    currentBookings.filter(b => b.bookingId !== bookingId)
+                );
+            } catch (error) {
+                console.error('Error deleting booking:', error);
+                setError('Failed to delete the booking. Please try again.');
+            }
+            setTimeout(() => setMessage(''), 3000);
+        }
+    };
+
+    const handleEditBooking = (booking) => {
+        setEditingBookingId(booking.bookingId);
+        setEditFormData({
+            fromDate: booking.fromDate,
+            toDate: booking.toDate
+        });
+    };
+
+    const handleSaveEdit = async (bookingId) => {
+        try {
+            await updateBooking(bookingId, editFormData);
+            setMessage('Booking updated successfully!');
+            setEditingBookingId(null);
+            setEditFormData({});
+            await fetchAndCombineData();
+        } catch (error) {
+            console.error('Error updating booking:', error);
+            setError('Failed to update the booking. Please try again.');
+        }
+        setTimeout(() => setMessage(''), 3000);
+    };
+
+    const handleCancelEdit = () => {
+        setEditingBookingId(null);
+        setEditFormData({});
     };
 
     return (
@@ -75,16 +117,9 @@ const MyBookings = ({ isDarkMode }) => {
 
             <div className="bookings-list-container">
                 {!isLoading && !error && enrichedBookings.length === 0 ? (
-                    <p className="loading-message">You have no bookings.</p>
+                    <p className="loading-message">You have no bookings yet.</p>
                 ) : (
                     enrichedBookings.map((booking) => {
-                        // --- THE FIX IS HERE ---
-                        // Check if the booking's end date is in the past.
-                        const today = new Date();
-                        today.setHours(0, 0, 0, 0); // Set to the beginning of today for a fair comparison
-                        const bookingEndDate = new Date(booking.toDate);
-                        const isCancellable = bookingEndDate >= today;
-
 
                         return (
                             <div key={booking.bookingId} className="booking-card-rich">
@@ -104,18 +139,77 @@ const MyBookings = ({ isDarkMode }) => {
                                         {booking.vehicle ? booking.vehicle.vehicleName : 'Vehicle not found'}
                                     </h3>
                                     <p><strong>Booking ID:</strong> {booking.bookingId}</p>
-                                    <p><strong>Rental Period:</strong> {new Date(booking.fromDate).toLocaleDateString()} to {new Date(booking.toDate).toLocaleDateString()}</p>
+                                    
+                                    {editingBookingId === booking.bookingId ? (
+                                        <div className="edit-form">
+                                            <p>
+                                                <strong>From Date:</strong>
+                                                <input 
+                                                    type="date" 
+                                                    value={editFormData.fromDate} 
+                                                    onChange={(e) => setEditFormData({...editFormData, fromDate: e.target.value})}
+                                                />
+                                            </p>
+                                            <p>
+                                                <strong>To Date:</strong>
+                                                <input 
+                                                    type="date" 
+                                                    value={editFormData.toDate} 
+                                                    onChange={(e) => setEditFormData({...editFormData, toDate: e.target.value})}
+                                                />
+                                            </p>
+                                        </div>
+                                    ) : (
+                                        <p><strong>Rental Period:</strong> {new Date(booking.fromDate).toLocaleDateString()} to {new Date(booking.toDate).toLocaleDateString()}</p>
+                                    )}
+                                    
                                     <p className="booking-total-fare">
                                         <strong>Total Fare:</strong> ₹{booking.totalFare.toLocaleString()}
                                     </p>
-                                    <button
-                                        onClick={() => handleCancelBooking(booking.bookingId)}
-                                        className="cancel-booking-btn"
-                                        disabled={!isCancellable} // Disable the button if it's not cancellable
-                                        title={!isCancellable ? "This booking cannot be cancelled as the date has passed." : "Cancel this booking"}
-                                    >
-                                        {isCancellable ? 'Cancel Booking' : 'Expired'}
-                                    </button>
+                                    <p><strong>Status:</strong> <span className={`status-badge ${booking.status?.toLowerCase()}`}>{booking.status}</span></p>
+                                    
+                                    <div className="booking-actions">
+                                        {editingBookingId === booking.bookingId ? (
+                                            <>
+                                                <button
+                                                    onClick={() => handleSaveEdit(booking.bookingId)}
+                                                    className="save-edit-btn"
+                                                >
+                                                    Save Changes
+                                                </button>
+                                                <button
+                                                    onClick={handleCancelEdit}
+                                                    className="cancel-edit-btn"
+                                                >
+                                                    Cancel Edit
+                                                </button>
+                                            </>
+                                        ) : (
+                                            <>
+                                                <button
+                                                    onClick={() => handleEditBooking(booking)}
+                                                    className="edit-booking-btn"
+                                                    disabled={booking.status === 'CANCELLED'}
+                                                >
+                                                    Edit
+                                                </button>
+                                                <button
+                                                    onClick={() => handleCancelBooking(booking.bookingId)}
+                                                    className="cancel-booking-btn"
+                                                    disabled={booking.status === 'CANCELLED'}
+                                                    title="Change status to CANCELLED"
+                                                >
+                                                    Cancel Booking
+                                                </button>
+                                                <button
+                                                    onClick={() => handleDeleteBooking(booking.bookingId)}
+                                                    className="delete-booking-btn"
+                                                >
+                                                    Delete
+                                                </button>
+                                            </>
+                                        )}
+                                    </div>
                                 </div>
                             </div>
                         );

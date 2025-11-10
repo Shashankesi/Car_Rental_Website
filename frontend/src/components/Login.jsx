@@ -75,7 +75,7 @@ const Login = ({ onAuthSuccess, isDarkMode, setIsDarkMode }) => {
             if (isLoginView) {
                 const credentials = { email: formData.email, password: formData.password };
                 const response = await loginUser(credentials);
-                onAuthSuccess(response.role, response.token);
+                onAuthSuccess(response.role, response.token, response.email);
             } else {
                 const registrationData = {
                     fullName: formData.fullName, email: formData.email,
@@ -110,9 +110,17 @@ const Login = ({ onAuthSuccess, isDarkMode, setIsDarkMode }) => {
                         ))}
                     </ul>
                     <div style={{ marginTop: '2rem', paddingTop: '2rem', borderTop: '1px solid rgba(255,255,255,0.2)' }}>
-                        <p style={{ fontSize: '0.9rem', opacity: 0.9 }}>Demo Credentials:</p>
-                        <p style={{ fontSize: '0.85rem', opacity: 0.8, marginTop: '0.5rem' }}>Email: <strong>harish@gmail.com</strong></p>
-                        <p style={{ fontSize: '0.85rem', opacity: 0.8, marginTop: '0.25rem' }}>Password: <strong>harish123</strong></p>
+                        <p style={{ fontSize: '0.9rem', opacity: 0.9, marginBottom: '0.75rem' }}>📋 Demo Credentials:</p>
+                        <div style={{ fontSize: '0.85rem', opacity: 0.8, backgroundColor: 'rgba(0,0,0,0.2)', padding: '0.75rem', borderRadius: '0.5rem', marginBottom: '0.75rem' }}>
+                            <p style={{ margin: '0.25rem 0' }}><strong>👤 ADMIN Access:</strong></p>
+                            <p style={{ margin: '0.25rem 0', marginLeft: '1rem' }}>Email: harish@gmail.com</p>
+                            <p style={{ margin: '0.25rem 0', marginLeft: '1rem' }}>Password: harish123</p>
+                        </div>
+                        <div style={{ fontSize: '0.85rem', opacity: 0.8, backgroundColor: 'rgba(0,0,0,0.2)', padding: '0.75rem', borderRadius: '0.5rem' }}>
+                            <p style={{ margin: '0.25rem 0' }}><strong>👥 USER Access:</strong></p>
+                            <p style={{ margin: '0.25rem 0', marginLeft: '1rem' }}>Email: raj@gmail.com</p>
+                            <p style={{ margin: '0.25rem 0', marginLeft: '1rem' }}>Password: raj123</p>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -135,11 +143,31 @@ const Login = ({ onAuthSuccess, isDarkMode, setIsDarkMode }) => {
                                     {errors.fullName && <span className="input-error">{errors.fullName}</span>}
                                 </div>
                                 <div className="input-group">
-                                    <input type="tel" name="contactNumber" placeholder="Contact Number" onChange={handleInputChange} required />
+                                    <input type="tel" name="contactNumber" placeholder="Contact Number (e.g., 9876543210)" onChange={handleInputChange} required />
                                     {errors.contactNumber && <span className="input-error">{errors.contactNumber}</span>}
                                 </div>
                                 <div className="input-group">
                                     <textarea name="address" placeholder="Address" rows="3" onChange={handleInputChange} required></textarea>
+                                </div>
+                                <div className="input-group">
+                                    <label htmlFor="userRole" style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.9rem', opacity: 0.7 }}>Select Role:</label>
+                                    <select 
+                                        id="userRole"
+                                        name="userRole" 
+                                        value={formData.userRole}
+                                        onChange={handleInputChange}
+                                        style={{
+                                            width: '100%',
+                                            padding: '0.75rem',
+                                            border: '1px solid #ccc',
+                                            borderRadius: '0.5rem',
+                                            fontSize: '1rem',
+                                            cursor: 'pointer'
+                                        }}
+                                    >
+                                        <option value="USER">👥 User (Rent Vehicles)</option>
+                                        <option value="ADMIN">👤 Admin (Manage System)</option>
+                                    </select>
                                 </div>
                             </>
                         )}

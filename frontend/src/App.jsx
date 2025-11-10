@@ -25,14 +25,16 @@ function App() {
     useEffect(() => {
         const token = localStorage.getItem('token');
         const role = localStorage.getItem('role');
-        if (token && role) {
-            handleAuthSuccess(role, token);
+        const userEmail = localStorage.getItem('userEmail');
+        if (token && role && userEmail) {
+            handleAuthSuccess(role, token, userEmail);
         }
     }, []);
 
-    const handleAuthSuccess = (role, token) => {
+    const handleAuthSuccess = (role, token, email) => {
         localStorage.setItem('token', token);
         localStorage.setItem('role', role);
+        localStorage.setItem('userEmail', email);
         setUserRole(role);
         setView(role === 'ADMIN' ? 'dashboard' : 'vehicles');
     };
@@ -40,6 +42,7 @@ function App() {
     const handleLogout = () => {
         localStorage.removeItem('token');
         localStorage.removeItem('role');
+        localStorage.removeItem('userEmail');
         setUserRole(null);
         setView('login');
     };
